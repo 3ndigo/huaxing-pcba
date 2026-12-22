@@ -1,1 +1,8 @@
-IyBIVUFYSU5HIFBDQkEg4oCUIGNvdXJzZSBkZW1vbnN0cmF0aW9uIHdlYnNpdGUKClRoaXMgcmVwb3NpdG9yeSBwdWJsaXNoZXMgYSBzaW5nbGUtZmlsZSBzdGF0aWMgd2Vic2l0ZSBmb3IgYSBjb3Vyc2UgZGVtb25zdHJhdGlvbi4KCkxpdmUgc2l0ZTogaHR0cHM6Ly8zbmRpZ28uZ2l0aHViLmlvL2h1YXhpbmctcGNiYS8KClRoZSBwYWdlIGlzIGEgc2VsZi1jb250YWluZWQgSFRNTCBmaWxlOiBzdHlsZXMsIHNjcmlwdHMsIGljb25zIGFuZCBwaG90b2dyYXBocyBhcmUgaW5saW5lZC4KSXQgaXMgbm90IGFuIG9mZmljaWFsIGNvbW1lcmNpYWwgc2l0ZSBhbmQgbWFrZXMgbm8gY2xhaW0gdG8gY3VycmVudCBjZXJ0aWZpY2F0aW9uLgo=
+# HUAXING PCBA — course demonstration website
+
+This repository publishes a single-file static website for a course demonstration.
+
+Live site: https://3ndigo.github.io/huaxing-pcba/
+
+The page is a self-contained HTML file: styles, scripts, icons and photographs are inlined.
+It is not an official commercial site and makes no claim to current certification.
