@@ -1406,14 +1406,6 @@ textarea {
   letter-spacing: -0.02em;
   line-height: 1.3;
   overflow-wrap: anywhere;
-  text-decoration: underline;
-  text-decoration-color: var(--cyan);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.25em;
-}
-
-.contact-email:hover {
-  color: var(--cyan);
 }
 
 .demo-note {
@@ -2357,7 +2349,7 @@ document.documentElement.classList.add("js");
       <h2 id="home-cta-title">Let’s build your next board.</h2>
       <div class="cta-panel__action">
         <a class="btn btn--white" href="#contact">Start a project</a>
-        <a class="link-light" href="mailto:3122424427@qq.com">Email us</a>
+        <a class="link-light" href="#contact">Send an enquiry</a>
       </div>
     </div>
   </div>
@@ -2947,7 +2939,7 @@ document.documentElement.classList.add("js");
       <div class="contact-intro">
         <p class="eyebrow">Email</p>
         <h2>Start a conversation.</h2>
-        <a class="contact-email" href="mailto:3122424427@qq.com">3122424427@qq.com</a>
+        <p class="contact-email">3122424427@qq.com</p>
         <p>Include your files, quantity and target date.</p>
         <ul class="pill-list">
           <li>Gerber / ODB++</li>
@@ -2956,14 +2948,11 @@ document.documentElement.classList.add("js");
           <li>Stack-up</li>
           <li>Test plan</li>
         </ul>
-        <div class="btn-row">
-          <a class="btn btn--glass" href="mailto:3122424427@qq.com?subject=PCB%20or%20PCBA%20requirement">Open email draft</a>
-        </div>
         <p class="demo-note">Course demonstration. Don’t send confidential files. Form data is emailed via FormSubmit and recorded in the class inquiry register.</p>
       </div>
 
       <div>
-        <form id="enquiry-form" class="enquiry-form" method="post" accept-charset="UTF-8" action="https://formsubmit.co/3122424427@qq.com" data-endpoint="https://formsubmit.co/ajax/3122424427@qq.com" data-form-service="formsubmit" data-class-endpoint="https://inquiry-proxy.cpu152650311.workers.dev/inquiry" data-class-relay="https://cors.syrins.tech/" data-class-source="sxd25-indigo">
+        <form id="enquiry-form" class="enquiry-form" method="post" accept-charset="UTF-8" action="https://formsubmit.co/3122424427@qq.com" data-endpoint="https://formsubmit.co/ajax/3122424427@qq.com" data-form-service="formsubmit" data-class-endpoint="https://inquiry-proxy.cpu152650311.workers.dev/inquiry" data-class-relay="https://cors.syrins.tech/" data-class-source="罗柳玲">
           <input type="hidden" name="_subject" value="New indigo website enquiry">
           <input type="hidden" name="_template" value="table">
           <input type="hidden" name="_captcha" value="false">
@@ -3074,7 +3063,7 @@ document.documentElement.classList.add("js");
       </div>
       <div class="footer-col">
         <h2>Say hello</h2>
-        <p><a href="mailto:3122424427@qq.com">3122424427@qq.com</a></p>
+        <p>3122424427@qq.com</p>
         <p>Source notes: <a href="#source-notes">what we can show</a>.<br>No analytics or tracking.<br>No current certification claimed.</p>
       </div>
     </div>
@@ -3125,34 +3114,14 @@ document.documentElement.classList.add("js");
   // in the page.
   var form = document.getElementById("enquiry-form");
   if (form) {
-    var fallbackLink = document.querySelector("a.contact-email");
-    var fallbackEmail = fallbackLink ? fallbackLink.textContent.trim() : "the email address on this page";
+    var contactEmailNode = document.querySelector(".contact-email");
+    var contactEmail = contactEmailNode ? contactEmailNode.textContent.trim() : "the email address on this page";
 
-    function setStatus(state, text, includeEmail) {
+    function setStatus(state, text) {
       var status = document.getElementById("form-status");
       if (!status) return;
       status.dataset.state = state;
       status.textContent = text;
-      if (includeEmail) {
-        status.appendChild(document.createTextNode(" "));
-        var link = document.createElement("a");
-        link.href = "mailto:" + fallbackEmail;
-        link.textContent = fallbackEmail;
-        status.appendChild(link);
-      }
-    }
-
-    function buildMailto(payload) {
-      var subject = "Project enquiry — " + (payload.service || "PCB / PCBA");
-      var lines = [
-        "Name: " + (payload.name || ""),
-        "Email: " + (payload.email || ""),
-        "Company: " + (payload.company || ""),
-        "Scope: " + (payload.service || ""),
-        "",
-        payload.message || ""
-      ];
-      return "mailto:" + fallbackEmail + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n"));
     }
 
     async function readJson(response) {
@@ -3253,7 +3222,7 @@ document.documentElement.classList.add("js");
       event.preventDefault();
 
       if (!endpoint) {
-        setStatus("error", "This form is not connected. Nothing was sent. Please email us instead.", true);
+        setStatus("error", "This form is not connected. Nothing was sent. Please email " + contactEmail + " instead.");
         return;
       }
 
@@ -3271,16 +3240,14 @@ document.documentElement.classList.add("js");
       });
 
       if (payload._honey) {
-        setStatus("success", "Thanks. Your enquiry was sent to indigo.", false);
+        setStatus("success", "Thank you — your inquiry has been received.");
         form.reset();
         return;
       }
 
       // A local HTML file cannot make a reliable cross-origin form request.
-      // Open a pre-filled email draft instead of pretending it was submitted.
       if (window.location.protocol === "file:") {
-        setStatus("pending", "This offline copy can’t submit directly. Opening a pre-filled email draft — press Send in your mail app to complete the enquiry.", false);
-        window.location.href = buildMailto(payload);
+        setStatus("error", "This offline copy can’t submit the form. Open the live website to use this enquiry form.");
         return;
       }
 
@@ -3289,7 +3256,7 @@ document.documentElement.classList.add("js");
         button.textContent = "Sending…";
       }
       form.setAttribute("aria-busy", "true");
-      setStatus("pending", "Sending your enquiry…", false);
+      setStatus("pending", "Sending your enquiry…");
 
       try {
         var results = await Promise.all([submitEmail(payload), submitClassInquiry(payload)]);
@@ -3298,24 +3265,23 @@ document.documentElement.classList.add("js");
 
         if (emailResult.ok && classResult.ok) {
           form.reset();
-          setStatus("success", "Thanks. Your enquiry was emailed to indigo and recorded in the class inquiry register.", false);
+          setStatus("success", "Thank you — your inquiry has been received and recorded in the class inquiry register.");
         } else if (emailResult.ok) {
-          setStatus("error", "Your email was sent, but the class inquiry register could not be updated. Please email us directly so the record is not missed:", true);
+          setStatus("error", "Your email was sent, but the class inquiry register could not be updated. Please email " + contactEmail + " directly so the record is not missed.");
         } else if (classResult.ok) {
           setStatus(
             "error",
             emailResult.activationRequired
-              ? "Your enquiry was recorded in the class register, but the email notification is waiting for one-time activation and was not sent. Please email us directly:"
-              : "Your enquiry was recorded in the class register, but the email notification could not be confirmed. Please email us directly:",
-            true
+              ? "Your enquiry was recorded in the class register, but the email notification is waiting for one-time activation and was not sent. Please email " + contactEmail + " directly."
+              : "Your enquiry was recorded in the class register, but the email notification could not be confirmed. Please email " + contactEmail + " directly."
           );
         } else if (emailResult.activationRequired) {
-          setStatus("error", "The email form is waiting for one-time activation and the class register could not be reached, so nothing was confirmed. Please email us directly:", true);
+          setStatus("error", "The email form is waiting for one-time activation and the class register could not be reached, so nothing was confirmed. Please email " + contactEmail + " directly.");
         } else {
-          setStatus("error", "The form could not be sent. Nothing has been confirmed. Please email us directly:", true);
+          setStatus("error", "The form could not be sent. Nothing has been confirmed. Please email " + contactEmail + " directly.");
         }
       } catch (error) {
-        setStatus("error", "The form could not be sent. Nothing has been confirmed. Please email us directly:", true);
+        setStatus("error", "The form could not be sent. Nothing has been confirmed. Please email " + contactEmail + " directly.");
       } finally {
         if (button) {
           button.disabled = false;
