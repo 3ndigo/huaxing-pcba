@@ -1482,6 +1482,10 @@ textarea {
   gap: 0.9rem 1rem;
 }
 
+.form-honeypot {
+  display: none;
+}
+
 .field {
   min-width: 0;
 }
@@ -2929,11 +2933,11 @@ document.documentElement.classList.add("js");
 </section>
 
   </section>
-    <section id="contact" class="page-view" aria-label="Contact" data-title="Contact indigo | PCB &amp; PCBA enquiries" data-description="Contact indigo by email or view the demonstration enquiry form. The form is a front-end interface and is not connected to a server." hidden="hidden"><section class="page-header" aria-labelledby="contact-title">
+    <section id="contact" class="page-view" aria-label="Contact" data-title="Contact indigo | PCB &amp; PCBA enquiries" data-description="Contact indigo by email or send a project brief through the enquiry form, which forwards your details to 3122424427@qq.com." hidden="hidden"><section class="page-header" aria-labelledby="contact-title">
   <div class="wrap">
     <p class="eyebrow">Contact</p>
     <h1 id="contact-title">Let’s talk boards.</h1>
-    <p class="page-header__lead">Email is live. The form is a preview.</p>
+    <p class="page-header__lead">Email is live. The form works too.</p>
   </div>
 </section>
 
@@ -2955,16 +2959,21 @@ document.documentElement.classList.add("js");
         <div class="btn-row">
           <a class="btn btn--glass" href="mailto:3122424427@qq.com?subject=PCB%20or%20PCBA%20requirement">Open email draft</a>
         </div>
-        <p class="demo-note">Public course demo. Don’t send confidential files. The form is not connected.</p>
+        <p class="demo-note">Course demonstration. Don’t send confidential files. Form data is relayed to our inbox by FormSubmit.</p>
       </div>
 
       <div>
-        <form id="enquiry-form" class="enquiry-form" method="post" action="mailto:3122424427@qq.com" data-endpoint="" data-demo="true">
+        <form id="enquiry-form" class="enquiry-form" method="post" accept-charset="UTF-8" action="https://formsubmit.co/3122424427@qq.com" data-endpoint="https://formsubmit.co/ajax/3122424427@qq.com" data-form-service="formsubmit">
+          <input type="hidden" name="_subject" value="New indigo website enquiry">
+          <input type="hidden" name="_template" value="table">
+          <input type="hidden" name="_captcha" value="false">
+          <input type="text" id="form-website" name="_honey" class="form-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <label for="form-website" class="sr-only">Leave this field empty</label>
           <div class="form-heading">
             <h2 id="contact-form-title">Project brief</h2>
-            <span class="form-state">Not connected</span>
+            <span class="form-state form-state--live">Form live</span>
           </div>
-          <p class="form-lead">Front-end preview only. No form service is connected.</p>
+          <p class="form-lead">Tell us what you’re building. Required fields are marked.</p>
 
           <div class="form-grid">
             <div class="field">
@@ -2997,15 +3006,15 @@ document.documentElement.classList.add("js");
 
           <div class="check-field">
             <input id="form-consent" name="consent" type="checkbox" value="yes" required>
-            <label for="form-consent">I understand this is a demo form; nothing entered here is sent or stored.</label>
+            <label for="form-consent">I agree to my details being sent to indigo through FormSubmit for this enquiry.</label>
           </div>
 
           <div class="form-actions">
-            <button class="btn" type="submit" disabled aria-describedby="form-status">Send enquiry — not connected</button>
-            <span class="table-note">No file upload in this preview.</span>
+            <button class="btn" type="submit">Send enquiry</button>
+            <span class="table-note">No file upload here. Email files directly.</span>
           </div>
-          <p class="form-status" id="form-status" role="status" aria-live="polite">Demo form — not connected. Nothing is sent or stored.</p>
-          <p class="form-footnote">Use email for a live reply. This form does not send.</p>
+          <p class="form-status" id="form-status" role="status" aria-live="polite">Ready to send. Nothing is submitted until you press “Send enquiry”.</p>
+          <p class="form-footnote">Your details are sent to 3122424427@qq.com through FormSubmit. Don’t send confidential files. Delivery is confirmed only when the service responds.</p>
         </form>
       </div>
     </div>
@@ -3066,7 +3075,7 @@ document.documentElement.classList.add("js");
       <div class="footer-col">
         <h2>Say hello</h2>
         <p><a href="mailto:3122424427@qq.com">3122424427@qq.com</a></p>
-        <p>Source notes: <a href="#source-notes">what we can show</a>.<br>No analytics or cookies.<br>No current certification claimed.</p>
+        <p>Source notes: <a href="#source-notes">what we can show</a>.<br>No analytics or tracking.<br>No current certification claimed.</p>
       </div>
     </div>
     <div class="footer-bottom">
@@ -3110,36 +3119,78 @@ document.documentElement.classList.add("js");
     });
   }
 
-  // The form is deliberately disabled when site.config.json has no endpoint.
-  // If a real endpoint is added, this sends a JSON POST and reports the actual
-  // result instead of showing a simulated success message.
+  // Enquiry form: sends through the configured endpoint. The default build
+  // uses FormSubmit's AJAX URL and the owner's email; an empty endpoint keeps
+  // the form in its visibly disabled state.
   var form = document.getElementById("enquiry-form");
   if (form) {
+    var fallbackLink = document.querySelector("a.contact-email");
+    var fallbackEmail = fallbackLink ? fallbackLink.textContent.trim() : "the email address on this page";
+
+    function setStatus(state, text, includeEmail) {
+      var status = document.getElementById("form-status");
+      if (!status) return;
+      status.dataset.state = state;
+      status.textContent = text;
+      if (includeEmail) {
+        status.appendChild(document.createTextNode(" "));
+        var link = document.createElement("a");
+        link.href = "mailto:" + fallbackEmail;
+        link.textContent = fallbackEmail;
+        status.appendChild(link);
+      }
+    }
+
+    function buildMailto(payload) {
+      var subject = "Project enquiry — " + (payload.service || "PCB / PCBA");
+      var lines = [
+        "Name: " + (payload.name || ""),
+        "Email: " + (payload.email || ""),
+        "Company: " + (payload.company || ""),
+        "Scope: " + (payload.service || ""),
+        "",
+        payload.message || ""
+      ];
+      return "mailto:" + fallbackEmail + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n"));
+    }
+
     form.addEventListener("submit", async function (event) {
       var endpoint = form.getAttribute("data-endpoint") || "";
       var status = document.getElementById("form-status");
       event.preventDefault();
 
       if (!endpoint) {
-        if (status) {
-          status.dataset.state = "error";
-          status.textContent =
-            "This demonstration form is not connected. Nothing was sent. Use the email link instead.";
-        }
+        setStatus("error", "This form is not connected. Nothing was sent. Please email us instead.", true);
         return;
       }
 
       var button = form.querySelector('button[type="submit"]');
-      if (button) button.disabled = true;
-      if (status) {
-        status.dataset.state = "pending";
-        status.textContent = "Sending your enquiry…";
+      var originalLabel = button ? button.textContent : "";
+
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
       }
 
       var payload = {};
       new FormData(form).forEach(function (value, key) {
         payload[key] = value;
       });
+
+      // A local HTML file cannot make a reliable cross-origin form request.
+      // Open a pre-filled email draft instead of pretending it was submitted.
+      if (window.location.protocol === "file:") {
+        setStatus("pending", "This offline copy can’t submit directly. Opening a pre-filled email draft — press Send in your mail app to complete the enquiry.", false);
+        window.location.href = buildMailto(payload);
+        return;
+      }
+
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Sending…";
+      }
+      form.setAttribute("aria-busy", "true");
+      setStatus("pending", "Sending your enquiry…", false);
 
       try {
         var response = await fetch(endpoint, {
@@ -3148,25 +3199,47 @@ document.documentElement.classList.add("js");
             "Accept": "application/json",
             "Content-Type": "application/json"
           },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          credentials: "omit",
+          referrerPolicy: "strict-origin-when-cross-origin"
         });
 
-        if (!response.ok) throw new Error("Request returned " + response.status);
-
-        if (status) {
-          status.dataset.state = "success";
-          status.textContent =
-            "Your enquiry was accepted by the form service. This does not yet confirm a quotation or order.";
+        var data = null;
+        var raw = "";
+        try {
+          raw = await response.text();
+          data = raw ? JSON.parse(raw) : null;
+        } catch (parseError) {
+          data = null;
         }
+
+        var explicitFailure = false;
+        if (data) {
+          var successValue = typeof data.success !== "undefined" ? data.success : data.ok;
+          explicitFailure = successValue === false || successValue === "false" || successValue === 0 || successValue === "0";
+        }
+
+        if (!response.ok || explicitFailure) {
+          var serviceMessage = data && (data.message || data.error || data.msg);
+          var error = new Error(typeof serviceMessage === "string" && serviceMessage ? serviceMessage : "Request returned " + response.status);
+          error.activationRequired = /activat|confirm your email|verify your email/i.test(error.message);
+          throw error;
+        }
+
         form.reset();
+        setStatus("success", "Thanks. Your enquiry was sent to indigo. The reply will go to the email address you gave.", false);
       } catch (error) {
-        if (status) {
-          status.dataset.state = "error";
-          status.textContent =
-            "The form could not be sent. Nothing has been confirmed. Please email 3122424427@qq.com instead.";
+        if (error && error.activationRequired) {
+          setStatus("error", "The form is waiting for one-time activation, so nothing was sent. Please email us directly:", true);
+        } else {
+          setStatus("error", "The form could not be sent. Nothing has been confirmed. Please email us directly:", true);
         }
       } finally {
-        if (button) button.disabled = false;
+        if (button) {
+          button.disabled = false;
+          button.textContent = originalLabel;
+        }
+        form.removeAttribute("aria-busy");
       }
     });
   }
