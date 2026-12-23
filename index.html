@@ -2959,11 +2959,11 @@ document.documentElement.classList.add("js");
         <div class="btn-row">
           <a class="btn btn--glass" href="mailto:3122424427@qq.com?subject=PCB%20or%20PCBA%20requirement">Open email draft</a>
         </div>
-        <p class="demo-note">Course demonstration. Don’t send confidential files. Form data is relayed to our inbox by FormSubmit.</p>
+        <p class="demo-note">Course demonstration. Don’t send confidential files. Form data is emailed via FormSubmit and recorded in the class inquiry register.</p>
       </div>
 
       <div>
-        <form id="enquiry-form" class="enquiry-form" method="post" accept-charset="UTF-8" action="https://formsubmit.co/3122424427@qq.com" data-endpoint="https://formsubmit.co/ajax/3122424427@qq.com" data-form-service="formsubmit">
+        <form id="enquiry-form" class="enquiry-form" method="post" accept-charset="UTF-8" action="https://formsubmit.co/3122424427@qq.com" data-endpoint="https://formsubmit.co/ajax/3122424427@qq.com" data-form-service="formsubmit" data-class-endpoint="https://inquiry-proxy.cpu152650311.workers.dev/inquiry" data-class-relay="https://cors.syrins.tech/" data-class-source="sxd25-indigo">
           <input type="hidden" name="_subject" value="New indigo website enquiry">
           <input type="hidden" name="_template" value="table">
           <input type="hidden" name="_captcha" value="false">
@@ -3006,7 +3006,7 @@ document.documentElement.classList.add("js");
 
           <div class="check-field">
             <input id="form-consent" name="consent" type="checkbox" value="yes" required>
-            <label for="form-consent">I agree to my details being sent to indigo through FormSubmit for this enquiry.</label>
+            <label for="form-consent">I agree to my details being emailed to indigo via FormSubmit and recorded in the class inquiry register for this enquiry.</label>
           </div>
 
           <div class="form-actions">
@@ -3014,7 +3014,7 @@ document.documentElement.classList.add("js");
             <span class="table-note">No file upload here. Email files directly.</span>
           </div>
           <p class="form-status" id="form-status" role="status" aria-live="polite">Ready to send. Nothing is submitted until you press “Send enquiry”.</p>
-          <p class="form-footnote">Your details are sent to 3122424427@qq.com through FormSubmit. Don’t send confidential files. Delivery is confirmed only when the service responds.</p>
+          <p class="form-footnote">Your details are sent to 3122424427@qq.com through FormSubmit and recorded in the class inquiry register. Don’t send confidential files. Delivery is confirmed only when the services respond.</p>
         </form>
       </div>
     </div>
@@ -3119,9 +3119,10 @@ document.documentElement.classList.add("js");
     });
   }
 
-  // Enquiry form: sends through the configured endpoint. The default build
-  // uses FormSubmit's AJAX URL and the owner's email; an empty endpoint keeps
-  // the form in its visibly disabled state.
+  // Enquiry form: sends through FormSubmit and, when configured, records the
+  // same enquiry in the class inquiry register. The owner's email and class
+  // endpoints are public form destinations only; no account credentials belong
+  // in the page.
   var form = document.getElementById("enquiry-form");
   if (form) {
     var fallbackLink = document.querySelector("a.contact-email");
@@ -3154,9 +3155,101 @@ document.documentElement.classList.add("js");
       return "mailto:" + fallbackEmail + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(lines.join("\n"));
     }
 
+    async function readJson(response) {
+      try {
+        var raw = await response.text();
+        return raw ? JSON.parse(raw) : null;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function isSuccessPayload(data) {
+      if (!data) return false;
+      var value = typeof data.success !== "undefined" ? data.success : data.ok;
+      return value === true || value === "true" || value === 1 || value === "1";
+    }
+
+    function serviceMessage(data) {
+      if (!data) return "";
+      var value = data.message || data.error || data.msg || "";
+      return typeof value === "string" ? value : "";
+    }
+
+    async function fetchWithTimeout(url, options, timeoutMs) {
+      var requestOptions = Object.assign({}, options);
+      var controller = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = 0;
+      if (controller) {
+        requestOptions.signal = controller.signal;
+        timer = window.setTimeout(function () { controller.abort(); }, timeoutMs);
+      }
+      try {
+        return await fetch(url, requestOptions);
+      } finally {
+        if (timer) window.clearTimeout(timer);
+      }
+    }
+
+    async function submitEmail(payload) {
+      var endpoint = form.getAttribute("data-endpoint") || "";
+      var response = await fetchWithTimeout(endpoint, {
+        method: "POST",
+        headers: { "Accept": "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        credentials: "omit",
+        referrerPolicy: "strict-origin-when-cross-origin"
+      }, 25000);
+      var data = await readJson(response);
+      if (response.ok && isSuccessPayload(data)) return { ok: true };
+      var message = serviceMessage(data) || "Request returned " + response.status;
+      return {
+        ok: false,
+        activationRequired: /activat|confirm your email|verify your email/i.test(message)
+      };
+    }
+
+    async function submitClassInquiry(payload) {
+      var endpoint = form.getAttribute("data-class-endpoint") || "";
+      var relay = form.getAttribute("data-class-relay") || "";
+      if (!endpoint) return { ok: true, skipped: true };
+
+      var classPayload = {
+        source: form.getAttribute("data-class-source") || "",
+        name: payload.name || "",
+        email: payload.email || "",
+        company: payload.company || "",
+        message: (payload.service ? "Project focus: " + payload.service + "\n\n" : "") + (payload.message || ""),
+        site_url: window.location.origin,
+        page: window.location.pathname + (window.location.hash || ""),
+        _honey: payload._honey || ""
+      };
+      var body = JSON.stringify(classPayload);
+      var attempts = [];
+      // The class proxy is reached through its CORS relay on networks where
+      // workers.dev is blocked. The direct URL stays as a fallback.
+      if (relay) attempts.push({ url: relay + endpoint, contentType: "text/plain" });
+      attempts.push({ url: endpoint, contentType: "application/json" });
+
+      for (var index = 0; index < attempts.length; index += 1) {
+        try {
+          var response = await fetchWithTimeout(attempts[index].url, {
+            method: "POST",
+            headers: { "Accept": "application/json", "Content-Type": attempts[index].contentType },
+            body: body,
+            credentials: "omit"
+          }, 15000);
+          var data = await readJson(response);
+          if (response.ok && isSuccessPayload(data)) return { ok: true };
+        } catch (error) {
+          // Try the next route; both destinations receive the same class payload.
+        }
+      }
+      return { ok: false };
+    }
+
     form.addEventListener("submit", async function (event) {
       var endpoint = form.getAttribute("data-endpoint") || "";
-      var status = document.getElementById("form-status");
       event.preventDefault();
 
       if (!endpoint) {
@@ -3177,6 +3270,12 @@ document.documentElement.classList.add("js");
         payload[key] = value;
       });
 
+      if (payload._honey) {
+        setStatus("success", "Thanks. Your enquiry was sent to indigo.", false);
+        form.reset();
+        return;
+      }
+
       // A local HTML file cannot make a reliable cross-origin form request.
       // Open a pre-filled email draft instead of pretending it was submitted.
       if (window.location.protocol === "file:") {
@@ -3193,47 +3292,30 @@ document.documentElement.classList.add("js");
       setStatus("pending", "Sending your enquiry…", false);
 
       try {
-        var response = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Accept": "application/json",
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(payload),
-          credentials: "omit",
-          referrerPolicy: "strict-origin-when-cross-origin"
-        });
+        var results = await Promise.all([submitEmail(payload), submitClassInquiry(payload)]);
+        var emailResult = results[0];
+        var classResult = results[1];
 
-        var data = null;
-        var raw = "";
-        try {
-          raw = await response.text();
-          data = raw ? JSON.parse(raw) : null;
-        } catch (parseError) {
-          data = null;
-        }
-
-        var explicitFailure = false;
-        if (data) {
-          var successValue = typeof data.success !== "undefined" ? data.success : data.ok;
-          explicitFailure = successValue === false || successValue === "false" || successValue === 0 || successValue === "0";
-        }
-
-        if (!response.ok || explicitFailure) {
-          var serviceMessage = data && (data.message || data.error || data.msg);
-          var error = new Error(typeof serviceMessage === "string" && serviceMessage ? serviceMessage : "Request returned " + response.status);
-          error.activationRequired = /activat|confirm your email|verify your email/i.test(error.message);
-          throw error;
-        }
-
-        form.reset();
-        setStatus("success", "Thanks. Your enquiry was sent to indigo. The reply will go to the email address you gave.", false);
-      } catch (error) {
-        if (error && error.activationRequired) {
-          setStatus("error", "The form is waiting for one-time activation, so nothing was sent. Please email us directly:", true);
+        if (emailResult.ok && classResult.ok) {
+          form.reset();
+          setStatus("success", "Thanks. Your enquiry was emailed to indigo and recorded in the class inquiry register.", false);
+        } else if (emailResult.ok) {
+          setStatus("error", "Your email was sent, but the class inquiry register could not be updated. Please email us directly so the record is not missed:", true);
+        } else if (classResult.ok) {
+          setStatus(
+            "error",
+            emailResult.activationRequired
+              ? "Your enquiry was recorded in the class register, but the email notification is waiting for one-time activation and was not sent. Please email us directly:"
+              : "Your enquiry was recorded in the class register, but the email notification could not be confirmed. Please email us directly:",
+            true
+          );
+        } else if (emailResult.activationRequired) {
+          setStatus("error", "The email form is waiting for one-time activation and the class register could not be reached, so nothing was confirmed. Please email us directly:", true);
         } else {
           setStatus("error", "The form could not be sent. Nothing has been confirmed. Please email us directly:", true);
         }
+      } catch (error) {
+        setStatus("error", "The form could not be sent. Nothing has been confirmed. Please email us directly:", true);
       } finally {
         if (button) {
           button.disabled = false;
